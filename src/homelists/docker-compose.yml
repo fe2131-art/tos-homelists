@@ -41,7 +41,10 @@ services:
       - "19457:8842"
     environment:
       - TZ=${TZ:-Asia/Shanghai}
-      - GUIPORT=8842
+      # GUI_PORT is the real variable (internal/conf/getconfig.go:
+      # viper key GUI_PORT, default 8842). The README's GUIPORT
+      # spelling is stale and is ignored by the binary.
+      - GUI_PORT=8842
     # user: "1000:1000" is DELIBERATE (V1 remediation).
     # The upstream Dockerfile sets no USER (the image
     # runs as root by default), so the compose pins the
