@@ -1,0 +1,75 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # HomeLists: a simple self-hosted household consumables
+    # inventory (fridge, pantry, supplies). Packaged
+    # unmodified from the official aceberg/homelists Docker
+    # Hub image, version-pinned to the 1.0.8 tag for amd64
+    # and arm64 (verified from the Docker Hub tag API
+    # 2026-12-17; manifest digest
+    # sha256:04008692787f30b9455fca5b3b76270707831e3b3c2f7cc9c58866d0b50af7b8),
+    # not latest. HomeLists is MIT licensed (see
+    # upstream-LICENSE.txt). One container, one published
+    # port: only the web UI (8842 inside the container)
+    # is published, at <NAS>:19457. No external database:
+    # lists live in a single SQLite file
+    # (/data/homelists/sqlite.db) plus an optional config
+    # file (/data/homelists/config), both under the TOS
+    # data folder (see below). No login: anyone who can
+    # reach the page can view and change the lists, so
+    # keep it on a trusted LAN and never expose it to the
+    # internet (see the .lang, disclosed in all 26
+    # languages).
+    image: aceberg/homelists:1.0.8
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # /data/homelists holds the SQLite database
+    # (sqlite.db) and the optional config file (config).
+    # Mounting the TOS data folder keeps the lists
+    # across restarts and upgrades. An empty data folder
+    # is safe: the app creates the database on first
+    # start, and a missing config file only logs an
+    # error while the built-in defaults apply
+    # (internal/conf/getconfig.go, check.IfError only
+    # logs and never exits).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data/homelists
+    # Web UI only (8842 inside the container) at
+    # <NAS>:19457. This is the only published port.
+    ports:
+      - "19457:8842"
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - GUIPORT=8842
+    # user: "1000:1000" is DELIBERATE (V1 remediation).
+    # The upstream Dockerfile sets no USER (the image
+    # runs as root by default), so the compose pins the
+    # non-root uid 1000. The image is scratch-based with
+    # a single static Go binary; the only writes are the
+    # SQLite database and the optional config file, both
+    # under /data/homelists, which the TOS data folder
+    # provides. No privileged mode, host networking or
+    # device access is needed. This non-root user is
+    # disclosed in the .lang in all 26 languages and in
+    # the submission Remarks. (Live boot check must
+    # still confirm the app starts and writes as uid
+    # 1000 with the chroot harness: the image WORKDIR
+    # /data/homelists is root-owned in the image, so
+    # the check must prove the mounted data folder is
+    # what the binary writes to.)
+    user: "1000:1000"
+    # No healthcheck: the image is built FROM scratch,
+    # so it ships no shell, curl, wget or any other
+    # probe tool, and the HomeLists binary has no probe
+    # mode (cmd/HomeLists/main.go takes no arguments
+    # and always starts the server). There is no
+    # in-container command that could probe the web UI.
+    # The service is verified by the live boot check
+    # instead; see AppSpec healthcheck_exemption
+    # (same idiom as gatus).
+
+x-app-meta:
+  web:
+    port: 19457
+    protocol: http
